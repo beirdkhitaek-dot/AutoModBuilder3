@@ -9,11 +9,14 @@ import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
 import net.minecraft.util.math.Vec3d;
+import net.minecraft.world.Heightmap;
 import net.minecraft.world.chunk.WorldChunk;
+import net.minecraft.text.Text;
 import org.joml.Matrix4f;
 
 import java.util.*;
@@ -30,18 +33,22 @@ public class DetectionModule {
     public volatile boolean detectActivity = true;
     public volatile boolean detectAmethyst = true;
     public volatile boolean detectGrass = true;
+    public volatile boolean detectUndergroundBases = true;
+    public volatile boolean alertsEnabled = true;
     public volatile boolean singleLayer = true;
+    public volatile String worldSeed = "";
 
     public int renderY = -20;
     public int scanRadius = 4;
     public int scanInterval = 40;
     public int minY = -64;
-    public int maxY = 0;
+    public int maxY = 96;
     public int playerMaxY = 0;
 
     // Internal
     private final Map<ChunkPos, Region> regions = new ConcurrentHashMap<>();
     private final Map<ChunkPos, Long> regionAnimations = new ConcurrentHashMap<>();
+    private final Queue<Text> pendingAlerts = new ConcurrentLinkedQueue<>();
     private final ExecutorService scanner = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "ClaudeDebug-Scanner");
         t.setDaemon(true);
@@ -52,6 +59,11 @@ public class DetectionModule {
     private volatile boolean renderingDisabled = false;
 
     public void onTick(MinecraftClient client) {
+        Text alert;
+        while ((alert = pendingAlerts.poll()) != null) {
+            if (alertsEnabled && client.player != null) client.player.sendMessage(alert, false);
+        }
+
         tickCounter++;
         if (tickCounter < scanInterval) return;
         tickCounter = 0;
@@ -68,6 +80,15 @@ public class DetectionModule {
                 long now = System.nanoTime();
                 for (ChunkPos chunk : found.keySet()) {
                     if (!regions.containsKey(chunk)) regionAnimations.put(chunk, now);
+                    Region updated = found.get(chunk);
+                    Region previous = regions.get(chunk);
+                    if (alertsEnabled && hasNewFind(updated, previous)) {
+                        String kinds = (updated.baseDetected ? "underground base candidate" : "")
+                            + (updated.amethystDetected ? (updated.baseDetected ? " and amethyst" : "amethyst") : "");
+                        String seedNote = worldSeed.isBlank() ? "" : " | seed " + worldSeed;
+                        pendingAlerts.add(Text.literal("[Claude Debug] Found " + kinds + " near chunk "
+                            + chunk.x + ", " + chunk.z + seedNote));
+                    }
                 }
                 regionAnimations.keySet().removeIf(chunk -> !found.containsKey(chunk));
                 regions.clear();
@@ -86,10 +107,10 @@ public class DetectionModule {
         for (int cx = -chunkRadius; cx <= chunkRadius; cx++) {
             for (int cz = -chunkRadius; cz <= chunkRadius; cz++) {
                 ChunkPos cp = new ChunkPos(centerChunk.x + cx, centerChunk.z + cz);
-                WorldChunk chunk = client.world.getChunk(cp.x, cp.z);
+                WorldChunk chunk = client.world.getChunkManager().getWorldChunk(cp.x, cp.z);
                 if (chunk == null) continue;
 
-                Region region = analyzeChunk(chunk, cp);
+                Region region = analyzeChunk(client, chunk, cp);
                 if (region != null && region.count > 0) {
                     result.put(cp, region);
                 }
@@ -115,13 +136,17 @@ public class DetectionModule {
         return result;
     }
 
-    private Region analyzeChunk(WorldChunk chunk, ChunkPos cp) {
+    private Region analyzeChunk(MinecraftClient client, WorldChunk chunk, ChunkPos cp) {
         Region region = new Region(cp);
 
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
+                int worldX = (cp.x << 4) + x;
+                int worldZ = (cp.z << 4) + z;
+                int surfaceY = client.world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    worldX, worldZ);
                 for (int y = minY; y <= maxY; y++) {
-                    BlockPos pos = new BlockPos((cp.x << 4) + x, y, (cp.z << 4) + z);
+                    BlockPos pos = new BlockPos(worldX, y, worldZ);
                     Block block = chunk.getBlockState(pos).getBlock();
 
                     if (detectGlass && y < 0 && isGlass(block)) {
@@ -130,18 +155,45 @@ public class DetectionModule {
                     if (detectGrass && isGrass(block) && y < 40) {
                         region.add(pos);
                     }
-                    if (detectActivity && isActivity(block)) {
+                    if (detectActivity && y < surfaceY && isActivity(block)) {
                         region.add(pos);
                         region.count += 2;
+                    }
+                    if (detectUndergroundBases && y < surfaceY) {
+                        int category = baseEvidenceCategory(block);
+                        if (category != 0) region.addBaseEvidence(pos, category);
                     }
                     if (detectAmethyst && isAmethyst(block)) {
                         region.add(pos);
                         region.count += 5;
+                        region.amethystDetected = true;
                     }
                 }
+
             }
         }
+        region.baseDetected = region.isBaseCandidate();
         return region.count > 0 ? region : null;
+    }
+
+    private int baseEvidenceCategory(Block block) {
+        if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.BARREL
+            || block == Blocks.ENDER_CHEST || block == Blocks.SHULKER_BOX) return 1;
+        if (block == Blocks.CRAFTING_TABLE || block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE
+            || block == Blocks.SMOKER || block == Blocks.ENCHANTING_TABLE || block == Blocks.ANVIL
+            || block == Blocks.CHIPPED_ANVIL || block == Blocks.DAMAGED_ANVIL) return 2;
+        if (block == Blocks.TORCH || block == Blocks.WALL_TORCH || block == Blocks.SOUL_TORCH
+            || block == Blocks.SOUL_WALL_TORCH || block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN)
+            return 4;
+        if (block.getDefaultState().isIn(BlockTags.BEDS) || block.getDefaultState().isIn(BlockTags.DOORS)
+            || block.getDefaultState().isIn(BlockTags.SIGNS)
+            || block.getDefaultState().isIn(BlockTags.WALL_SIGNS)) return 8;
+        return 0;
+    }
+
+    private boolean hasNewFind(Region current, Region previous) {
+        return (current.baseDetected && (previous == null || !previous.baseDetected))
+            || (current.amethystDetected && (previous == null || !previous.amethystDetected));
     }
 
     public void onRender(WorldRenderContext context) {
@@ -165,9 +217,9 @@ public class DetectionModule {
                 : Math.min(1.0f, (now - animationStart) / 300_000_000.0f);
             progress = progress * progress * (3.0f - 2.0f * progress);
             double slideOffset = 16.0 * (1.0f - progress);
-            float r = region.priority ? 1.0f : 0.7f;
-            float g = region.priority ? 0.2f : 0.3f;
-            float b = region.priority ? 0.2f : 1.0f;
+            float r = region.priority ? 1.0f : region.baseDetected ? 0.2f : 0.7f;
+            float g = region.priority ? 0.2f : region.baseDetected ? 1.0f : 0.3f;
+            float b = region.priority ? 0.2f : region.baseDetected ? 0.55f : 1.0f;
             float a = 0.8f;
 
             double y1, y2;
@@ -262,10 +314,15 @@ public class DetectionModule {
     private static class Region {
         final ChunkPos chunk;
         int count;
+        int baseEvidence;
+        int baseCategories;
+        int storageEvidence;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
         int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
         boolean priority = false;
+        boolean baseDetected = false;
+        boolean amethystDetected = false;
 
         Region(ChunkPos chunk) {
             this.chunk = chunk;
@@ -279,6 +336,21 @@ public class DetectionModule {
             maxY = Math.max(maxY, pos.getY());
             minZ = Math.min(minZ, pos.getZ());
             maxZ = Math.max(maxZ, pos.getZ());
+        }
+
+        void addBaseEvidence(BlockPos pos, int category) {
+            add(pos);
+            baseEvidence++;
+            baseCategories |= category;
+            if (category == 1) storageEvidence++;
+        }
+
+        boolean isBaseCandidate() {
+            boolean infrastructureCluster = baseEvidence >= 3 && Integer.bitCount(baseCategories) >= 2;
+            boolean hasStrongEvidence = (baseCategories & (2 | 8)) != 0;
+            boolean hasStorageAndLighting = storageEvidence >= 2 && (baseCategories & 4) != 0
+                && baseEvidence >= 4;
+            return infrastructureCluster && (hasStrongEvidence || hasStorageAndLighting);
         }
 
         void addPlayer(PlayerEntity player) {

@@ -11,9 +11,12 @@ import meteordevelopment.orbit.EventHandler;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
 import net.minecraft.entity.player.PlayerEntity;
+import net.minecraft.registry.tag.BlockTags;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Box;
 import net.minecraft.util.math.ChunkPos;
+import net.minecraft.text.Text;
+import net.minecraft.world.Heightmap;
 import net.minecraft.world.chunk.WorldChunk;
 
 import java.util.*;
@@ -47,6 +50,18 @@ public class ClaudeDebug extends Module {
         .defaultValue(true)
         .build());
 
+    private final Setting<Boolean> detectUndergroundBases = sgDetect.add(new BoolSetting.Builder()
+        .name("underground-bases")
+        .description("Detect clusters of player infrastructure below the surface")
+        .defaultValue(true)
+        .build());
+
+    private final Setting<Boolean> detectionAlerts = sgDetect.add(new BoolSetting.Builder()
+        .name("detection-alerts")
+        .description("Send a chat alert when a new base candidate or amethyst region is found")
+        .defaultValue(true)
+        .build());
+
     private final Setting<Integer> minY = sgDetect.add(new IntSetting.Builder()
         .name("scan-min-y")
         .description("Lowest Y to scan")
@@ -58,9 +73,9 @@ public class ClaudeDebug extends Module {
     private final Setting<Integer> maxY = sgDetect.add(new IntSetting.Builder()
         .name("scan-max-y")
         .description("Highest Y to scan")
-        .defaultValue(0)
-        .range(-64, 32)
-        .sliderRange(-64, 32)
+        .defaultValue(96)
+        .range(-64, 320)
+        .sliderRange(-64, 128)
         .build());
 
     private final Setting<Integer> mergeThreshold = sgDetect.add(new IntSetting.Builder()
@@ -105,6 +120,12 @@ public class ClaudeDebug extends Module {
         .defaultValue(true)
         .build());
 
+    private final Setting<String> worldSeed = sgGeode.add(new StringSetting.Builder()
+        .name("world-seed")
+        .description("Optional seed reference; scans real blocks in loaded chunks only")
+        .defaultValue("")
+        .build());
+
     // Render
     private final Setting<Integer> renderY = sgRender.add(new IntSetting.Builder()
         .name("render-y-level")
@@ -132,6 +153,12 @@ public class ClaudeDebug extends Module {
         .defaultValue(new SettingColor(255, 50, 50, 160))
         .build());
 
+    private final Setting<SettingColor> baseColor = sgRender.add(new ColorSetting.Builder()
+        .name("base-color")
+        .description("Overlay color for underground base candidates")
+        .defaultValue(new SettingColor(50, 240, 170, 140))
+        .build());
+
     private final Setting<Boolean> fill = sgRender.add(new BoolSetting.Builder()
         .name("fill")
         .defaultValue(true)
@@ -157,6 +184,7 @@ public class ClaudeDebug extends Module {
     // State
     private final Map<ChunkPos, DetectionRegion> regions = new ConcurrentHashMap<>();
     private final Map<ChunkPos, Long> regionAnimations = new ConcurrentHashMap<>();
+    private final Queue<Text> pendingAlerts = new ConcurrentLinkedQueue<>();
     private final ExecutorService scanner = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "ClaudeDebug-Scanner");
         t.setDaemon(true);
@@ -167,7 +195,7 @@ public class ClaudeDebug extends Module {
 
     public ClaudeDebug() {
         super(ClaudeDebugAddon.CATEGORY, "claude-debug",
-            "Detects hidden glass (Y<0), light leaks, underground grass, amethyst, and underground players. Merges dense chunks. Single-layer render.");
+            "Detects underground base candidates, amethyst, hidden glass, vegetation, and players in loaded chunks.");
     }
 
     @Override
@@ -185,6 +213,11 @@ public class ClaudeDebug extends Module {
     private void onTick(TickEvent.Post event) {
         if (mc.player == null || mc.world == null) return;
 
+        Text alert;
+        while ((alert = pendingAlerts.poll()) != null) {
+            if (detectionAlerts.get()) mc.player.sendMessage(alert, false);
+        }
+
         tickCounter++;
         if (tickCounter < scanInterval.get()) return;
         tickCounter = 0;
@@ -201,6 +234,15 @@ public class ClaudeDebug extends Module {
                 long now = System.nanoTime();
                 for (ChunkPos chunk : newRegions.keySet()) {
                     if (!regions.containsKey(chunk)) regionAnimations.put(chunk, now);
+                    DetectionRegion updated = newRegions.get(chunk);
+                    DetectionRegion previous = regions.get(chunk);
+                    if (detectionAlerts.get() && hasNewFind(updated, previous)) {
+                        String kinds = (updated.baseDetected ? "underground base candidate" : "")
+                            + (updated.amethystDetected ? (updated.baseDetected ? " and amethyst" : "amethyst") : "");
+                        String seedNote = worldSeed.get().isBlank() ? "" : " | seed " + worldSeed.get();
+                        pendingAlerts.add(Text.literal("[Claude Debug] Found " + kinds + " near chunk "
+                            + chunk.x + ", " + chunk.z + seedNote));
+                    }
                 }
                 regionAnimations.keySet().removeIf(chunk -> !newRegions.containsKey(chunk));
                 regions.clear();
@@ -220,7 +262,7 @@ public class ClaudeDebug extends Module {
         for (int cx = -chunkRadius; cx <= chunkRadius; cx++) {
             for (int cz = -chunkRadius; cz <= chunkRadius; cz++) {
                 ChunkPos cp = new ChunkPos(centerChunk.x + cx, centerChunk.z + cz);
-                WorldChunk chunk = mc.world.getChunk(cp.x, cp.z);
+                WorldChunk chunk = mc.world.getChunkManager().getWorldChunk(cp.x, cp.z);
                 if (chunk == null) continue;
 
                 DetectionRegion region = analyzeChunk(chunk, cp);
@@ -259,8 +301,12 @@ public class ClaudeDebug extends Module {
         // Simple but safe iteration (can be optimized later with sections)
         for (int x = 0; x < 16; x++) {
             for (int z = 0; z < 16; z++) {
+                int worldX = (cp.x << 4) + x;
+                int worldZ = (cp.z << 4) + z;
+                int surfaceY = mc.world.getTopY(Heightmap.Type.MOTION_BLOCKING_NO_LEAVES,
+                    worldX, worldZ);
                 for (int y = yMin; y <= yMax; y++) {
-                    BlockPos pos = new BlockPos((cp.x << 4) + x, y, (cp.z << 4) + z);
+                    BlockPos pos = new BlockPos(worldX, y, worldZ);
                     Block block = chunk.getBlockState(pos).getBlock();
 
                     if (detectGlass.get() && y < 0 && isGlass(block)) {
@@ -269,20 +315,47 @@ public class ClaudeDebug extends Module {
                     if (detectUndergroundGrass.get() && isGrassLike(block) && y < 40) {
                         region.add(pos);
                     }
-                    if (detectActivitySigns.get() && isPlayerActivityBlock(block)) {
+                    if (detectActivitySigns.get() && y < surfaceY && isPlayerActivityBlock(block)) {
                         region.add(pos);
                         region.count += 2; // extra weight
+                    }
+                    if (detectUndergroundBases.get() && y < surfaceY) {
+                        int category = baseEvidenceCategory(block);
+                        if (category != 0) region.addBaseEvidence(pos, category);
                     }
                     if (useSeedGeode.get() && isAmethyst(block)) {
                         region.add(pos);
                         region.count += 5;
+                        region.amethystDetected = true;
                     }
                     // Light leak heuristic can be expanded with getLightLevel if needed
                 }
+
             }
         }
 
+        region.baseDetected = region.isBaseCandidate();
         return region.count > 0 ? region : null;
+    }
+
+    private int baseEvidenceCategory(Block block) {
+        if (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.BARREL
+            || block == Blocks.ENDER_CHEST || block == Blocks.SHULKER_BOX) return 1;
+        if (block == Blocks.CRAFTING_TABLE || block == Blocks.FURNACE || block == Blocks.BLAST_FURNACE
+            || block == Blocks.SMOKER || block == Blocks.ENCHANTING_TABLE || block == Blocks.ANVIL
+            || block == Blocks.CHIPPED_ANVIL || block == Blocks.DAMAGED_ANVIL) return 2;
+        if (block == Blocks.TORCH || block == Blocks.WALL_TORCH || block == Blocks.SOUL_TORCH
+            || block == Blocks.SOUL_WALL_TORCH || block == Blocks.LANTERN || block == Blocks.SOUL_LANTERN)
+            return 4;
+        if (block.getDefaultState().isIn(BlockTags.BEDS) || block.getDefaultState().isIn(BlockTags.DOORS)
+            || block.getDefaultState().isIn(BlockTags.SIGNS)
+            || block.getDefaultState().isIn(BlockTags.WALL_SIGNS)) return 8;
+        return 0;
+    }
+
+    private boolean hasNewFind(DetectionRegion current, DetectionRegion previous) {
+        return (current.baseDetected && (previous == null || !previous.baseDetected))
+            || (current.amethystDetected && (previous == null || !previous.amethystDetected));
     }
 
     private boolean isGlass(Block b) {
@@ -332,7 +405,8 @@ public class ClaudeDebug extends Module {
         int y = renderY.get();
         long now = System.nanoTime();
         for (DetectionRegion region : regions.values()) {
-            SettingColor col = region.priority ? playerColor.get() : color.get();
+            SettingColor col = region.priority ? playerColor.get()
+                : region.baseDetected ? baseColor.get() : color.get();
             Long animationStart = regionAnimations.get(region.chunk);
             float progress = animationStart == null ? 1.0f
                 : Math.min(1.0f, (now - animationStart) / 300_000_000.0f);
@@ -358,10 +432,15 @@ public class ClaudeDebug extends Module {
     private static class DetectionRegion {
         final ChunkPos chunk;
         int count;
+        int baseEvidence;
+        int baseCategories;
+        int storageEvidence;
+        boolean amethystDetected;
         int minX = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE;
         int minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
         int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
         boolean priority = false;
+        boolean baseDetected = false;
         final List<String> playerNames = new ArrayList<>();
 
         DetectionRegion(ChunkPos chunk) {
@@ -376,6 +455,21 @@ public class ClaudeDebug extends Module {
             maxY = Math.max(maxY, pos.getY());
             minZ = Math.min(minZ, pos.getZ());
             maxZ = Math.max(maxZ, pos.getZ());
+        }
+
+        void addBaseEvidence(BlockPos pos, int category) {
+            add(pos);
+            baseEvidence++;
+            baseCategories |= category;
+            if (category == 1) storageEvidence++;
+        }
+
+        boolean isBaseCandidate() {
+            boolean infrastructureCluster = baseEvidence >= 3 && Integer.bitCount(baseCategories) >= 2;
+            boolean hasStrongEvidence = (baseCategories & (2 | 8)) != 0;
+            boolean hasStorageAndLighting = storageEvidence >= 2 && (baseCategories & 4) != 0
+                && baseEvidence >= 4;
+            return infrastructureCluster && (hasStrongEvidence || hasStorageAndLighting);
         }
 
         void addPlayer(PlayerEntity player) {

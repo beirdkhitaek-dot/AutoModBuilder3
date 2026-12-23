@@ -3,7 +3,7 @@
   "id": "claude-debug-standalone",
   "version": "${version}",
   "name": "Claude Debug Standalone",
-  "description": "Standalone underground detector with its own GUI and slide-in detection rendering. Detects hidden glass, light leaks, grass, amethyst, players and activity.",
+  "description": "Standalone underground detector with base candidate scanning, amethyst detection, seed-context alerts, and a custom overlay.",
   "authors": ["Claude Debug", "Chukl (logo)"],
   "contact": {},
   "license": "CC0-1.0",

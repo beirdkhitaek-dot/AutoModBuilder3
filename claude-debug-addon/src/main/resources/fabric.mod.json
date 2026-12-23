@@ -3,7 +3,7 @@
   "id": "claude-debug-meteor-addon",
   "version": "${version}",
   "name": "Claude Debug Meteor Addon",
-  "description": "Meteor addon for underground detection with slide-in detection rendering.",
+  "description": "Meteor addon for underground base detection, amethyst scanning, seed-context alerts, and custom overlays.",
   "authors": [
     "Claude Debug",
     "Chukl (logo)"

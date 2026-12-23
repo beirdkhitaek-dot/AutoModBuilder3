@@ -6,6 +6,9 @@ Detects:
 - Underground grass / vegetation
 - Amethyst clusters / budding amethyst
 - **Underground players** + common activity blocks (chests, furnaces, torches…)
+- Underground base detection from clustered player infrastructure, with configurable overlay color
+- Chat alerts for newly found base candidates and amethyst regions
+- Typed world seed reference included in alerts
 
 Features:
 - Chunk finder with density-based merge (reduces false positives)
@@ -28,7 +31,7 @@ chmod +x gradlew          # if you have the wrapper
 gradle build
 ```
 
-The jar is `build/libs/claude-debug-meteor-addon-1.0.1.jar`.
+The jar is `build/libs/claude-debug-meteor-addon-1.5.0.jar`.
 
 Put the jar in your `.minecraft/mods` folder together with Meteor Client.
 
@@ -69,3 +72,6 @@ Attributed as requested to Chukl / Claude brand mark.
 - You can raise `scan-interval-ticks` if you still feel stutter.
 
 Enjoy.
+
+Amethyst detection reads blocks in loaded chunks. The entered seed is included as
+context in alerts; it does not predict geodes in unexplored chunks.

@@ -10,6 +10,9 @@ Independent of Meteor Client.
 - Underground players
 - Player activity blocks (chests, furnaces, torches…)
 - Amethyst clusters / budding
+- Type-in world seed reference for scan alerts
+- Underground base detection from clustered player infrastructure with a distinct overlay color
+- Chat alerts for newly found base candidates and amethyst regions
 - Underground grass
 - Single-layer render at configurable Y
 - Background scanning (less stutter)
@@ -33,7 +36,7 @@ Independent of Meteor Client.
 # On PC / Linux / WSL (recommended)
 gradle build
 ```
-The jar is `build/libs/claude-debug-standalone-1.0.1.jar`.
+The jar is `build/libs/claude-debug-standalone-1.5.0.jar`.
 
 ### Termux (experimental)
 ```bash
@@ -48,3 +51,6 @@ Claude Spark style icon, credited as requested to Chukl.
 ## Note
 This is a clean functional base. The GUI is simple and reliable (not a full draggable multi-panel ClickGUI).
 You can expand the GUI later or ask for more advanced panels.
+
+Amethyst detection reads blocks in loaded chunks. The entered seed is included as
+context in alerts; it does not predict geodes in unexplored chunks.

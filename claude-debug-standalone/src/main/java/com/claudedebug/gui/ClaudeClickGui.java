@@ -5,6 +5,7 @@ import com.claudedebug.modules.DetectionModule;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
 
@@ -28,6 +29,7 @@ public class ClaudeClickGui extends Screen {
     private int displayHeadingY;
     private int renderYLabelY;
     private int scanRadiusLabelY;
+    private int seedLabelY;
     private int labelWidth;
 
     public ClaudeClickGui() {
@@ -41,8 +43,8 @@ public class ClaudeClickGui extends Screen {
         int panelWidth = Math.min(PANEL_MAX_WIDTH, Math.max(1, this.width - 24));
         int columns = panelWidth < 380 ? 1 : 2;
         int innerWidth = Math.max(1, panelWidth - PANEL_PADDING * 2);
-        int toggleRows = (6 + columns - 1) / columns;
-        int contentRows = toggleRows + 3;
+        int toggleRows = (8 + columns - 1) / columns;
+        int contentRows = toggleRows + 4;
         int availableHeight = Math.max(1, this.height - 24);
         int rowHeight = Math.min(30,
             (availableHeight - 136 - (toggleRows + 1) * ROW_GAP) / contentRows);
@@ -85,6 +87,27 @@ public class ClaudeClickGui extends Screen {
             () -> mod.singleLayer = !mod.singleLayer,
             contentLeft + (columns == 2 ? toggleWidth + ROW_GAP : 0), y,
             toggleWidth, toggleHeight);
+
+        y += rowHeight + ROW_GAP;
+        addToggle("Underground Bases", () -> mod.detectUndergroundBases,
+            () -> mod.detectUndergroundBases = !mod.detectUndergroundBases,
+            contentLeft, y, toggleWidth, toggleHeight);
+        addToggle("Detection Alerts", () -> mod.alertsEnabled,
+            () -> mod.alertsEnabled = !mod.alertsEnabled,
+            contentLeft + (columns == 2 ? toggleWidth + ROW_GAP : 0), y,
+            toggleWidth, toggleHeight);
+
+        y += rowHeight + ROW_GAP;
+        seedLabelY = y;
+        int seedLabelWidth = innerWidth * 30 / 100;
+        TextFieldWidget seedInput = new TextFieldWidget(textRenderer,
+            contentLeft + seedLabelWidth + ROW_GAP, y,
+            Math.max(1, innerWidth - seedLabelWidth - ROW_GAP), rowHeight,
+            Text.literal("World seed"));
+        seedInput.setMaxLength(20);
+        seedInput.setText(mod.worldSeed);
+        seedInput.setChangedListener(value -> mod.worldSeed = value.trim());
+        addDrawableChild(seedInput);
 
         y += rowHeight + 12;
         displayHeadingY = y;
@@ -163,6 +186,9 @@ public class ClaudeClickGui extends Screen {
         context.drawTextWithShadow(textRenderer,
             Text.literal("DISPLAY").formatted(Formatting.AQUA),
             panelLeft + PANEL_PADDING, displayHeadingY, 0xFF8EDFFF);
+        context.drawTextWithShadow(textRenderer,
+            Text.literal("WORLD SEED").formatted(Formatting.WHITE),
+            panelLeft + PANEL_PADDING, seedLabelY + 6, 0xFFFFFFFF);
         context.drawTextWithShadow(textRenderer,
             Text.literal("RENDER Y  " + mod.renderY).formatted(Formatting.WHITE),
             panelLeft + PANEL_PADDING, renderYLabelY + 6, 0xFFFFFFFF);
