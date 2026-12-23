@@ -1,0 +1,59 @@
+name: Build Singleplayer Chunkfinder
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - singleplayer-chunkfinder/**
+      - .github/workflows/build-singleplayer-chunkfinder.yml
+  release:
+    types:
+      - published
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing Singleplayer Chunkfinder release tag to attach the jar to
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'singleplayer-chunkfinder-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v5
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.9.1"
+
+      - name: Build mod
+        run: gradle -p singleplayer-chunkfinder build --no-daemon
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: singleplayer-chunkfinder
+          if-no-files-found: error
+          path: singleplayer-chunkfinder/build/libs/singleplayer-chunkfinder-1.0.0.jar
+
+      - name: Attach jar to GitHub release
+        if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'singleplayer-chunkfinder-v')) || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${{ github.event.release.tag_name || inputs.release_tag }}" \
+            singleplayer-chunkfinder/build/libs/singleplayer-chunkfinder-1.0.0.jar \
+            --clobber

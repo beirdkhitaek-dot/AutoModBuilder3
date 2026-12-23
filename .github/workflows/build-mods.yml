@@ -19,6 +19,7 @@ permissions:
 
 jobs:
   build:
+    if: github.event_name != 'release' || startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -33,7 +34,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "9.9.0"
+          gradle-version: "9.9.1"
 
       - name: Build standalone mod
         run: gradle -p claude-debug-standalone build --no-daemon
@@ -47,15 +48,15 @@ jobs:
           name: minecraft-1.21.11-mods
           if-no-files-found: error
           path: |
-            claude-debug-standalone/build/libs/claude-debug-standalone-1.0.2.jar
-            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.0.2.jar
+            claude-debug-standalone/build/libs/claude-debug-standalone-1.5.0.jar
+            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.5.0.jar
 
       - name: Attach jars to GitHub release
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '' && startsWith(inputs.release_tag, 'v'))
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${{ github.event.release.tag_name || inputs.release_tag }}" \
-            claude-debug-standalone/build/libs/claude-debug-standalone-1.0.2.jar \
-            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.0.2.jar \
+            claude-debug-standalone/build/libs/claude-debug-standalone-1.5.0.jar \
+            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.5.0.jar \
             --clobber
