@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "claude-debug-standalone",
+  "version": "${version}",
+  "name": "Claude Debug Standalone",
+  "description": "Standalone underground detector with its own GUI and slide-in detection rendering. Detects hidden glass, light leaks, grass, amethyst, players and activity.",
+  "authors": ["Claude Debug", "Chukl (logo)"],
+  "contact": {},
+  "license": "CC0-1.0",
+  "icon": "assets/claude-debug/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.claudedebug.client.ClaudeDebugClient"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": ">=1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

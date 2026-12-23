@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "claude-debug-meteor-addon",
+  "version": "${version}",
+  "name": "Claude Debug Meteor Addon",
+  "description": "Meteor addon for underground detection with slide-in detection rendering.",
+  "authors": [
+    "Claude Debug",
+    "Chukl (logo)"
+  ],
+  "contact": {},
+  "license": "CC0-1.0",
+  "icon": "assets/claude-debug/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "meteor": [
+      "com.claudedebug.addon.ClaudeDebugAddon"
+    ]
+  },
+  "mixins": [],
+  "depends": {
+    "java": ">=21",
+    "minecraft": ">=1.21.11",
+    "meteor-client": "*"
+  }
+}
