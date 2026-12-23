@@ -35,13 +35,13 @@ public final class BaseFinder {
     private final Map<ChunkPos, Long> regionAnimations = new ConcurrentHashMap<>();
     private final Queue<Text> pendingAlerts = new ConcurrentLinkedQueue<>();
     private final ExecutorService scanner = Executors.newSingleThreadExecutor(task -> {
-        Thread thread = new Thread(task, "Singleplayer-Chunkfinder");
+        Thread thread = new Thread(task, "Multiplayer-Chunkfinder");
         thread.setDaemon(true);
         return thread;
     });
 
     private volatile boolean scanning;
-    private volatile boolean singleplayerActive;
+    private volatile boolean worldActive;
     private int tickCounter;
     private net.minecraft.client.world.ClientWorld observedWorld;
 
@@ -54,8 +54,8 @@ public final class BaseFinder {
             tickCounter = 0;
         }
 
-        singleplayerActive = client.isInSingleplayer() && client.world != null && client.player != null;
-        if (!singleplayerActive || !scanEnabled) {
+        worldActive = client.world != null && client.player != null;
+        if (!worldActive || !scanEnabled) {
             regions.clear();
             return;
         }
@@ -77,7 +77,7 @@ public final class BaseFinder {
         scanner.submit(() -> {
             try {
                 Map<ChunkPos, BaseRegion> found = scan(world, center, radius, highestY);
-                if (!singleplayerActive || !scanEnabled || observedWorld != world) return;
+                if (!worldActive || !scanEnabled || observedWorld != world) return;
 
                 long now = System.nanoTime();
                 for (Map.Entry<ChunkPos, BaseRegion> entry : found.entrySet()) {
@@ -150,7 +150,7 @@ public final class BaseFinder {
     }
 
     public void render(WorldRenderContext context) {
-        if (!singleplayerActive || !scanEnabled || regions.isEmpty()) return;
+        if (!worldActive || !scanEnabled || regions.isEmpty()) return;
 
         MatrixStack matrices = context.matrices();
         Vec3d camera = context.worldState().cameraRenderState.pos;

@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "id": "singleplayer-chunkfinder",
+  "id": "multiplayer-chunkfinder",
   "version": "${version}",
-  "name": "Singleplayer Chunkfinder",
-  "description": "Finds underground base candidate chunks in loaded singleplayer terrain and highlights them in-world.",
-  "authors": ["Singleplayer Chunkfinder"],
+  "name": "Multiplayer Chunkfinder",
+  "description": "Finds underground base candidate chunks in loaded multiplayer terrain and highlights them in-world.",
+  "authors": ["Multiplayer Chunkfinder"],
   "environment": "client",
   "entrypoints": {
     "client": [

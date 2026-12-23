@@ -5,4 +5,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'singleplayer-chunkfinder'
+rootProject.name = 'multiplayer-chunkfinder'

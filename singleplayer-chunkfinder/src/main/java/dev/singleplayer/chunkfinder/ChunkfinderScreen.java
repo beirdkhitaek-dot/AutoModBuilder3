@@ -13,7 +13,7 @@ public final class ChunkfinderScreen extends Screen {
     private final BaseFinder finder;
 
     public ChunkfinderScreen(BaseFinder finder) {
-        super(Text.literal("Singleplayer Chunkfinder"));
+        super(Text.literal("Multiplayer Chunkfinder"));
         this.finder = finder;
     }
 
@@ -75,7 +75,7 @@ public final class ChunkfinderScreen extends Screen {
         context.fill(left, top - 28, left + PANEL_WIDTH, top + 160, 0xE5212C32);
         context.drawCenteredTextWithShadow(textRenderer, title, width / 2, top - 20, 0xFFFFFFFF);
         context.drawCenteredTextWithShadow(textRenderer,
-            Text.literal("Singleplayer only  |  scanning loaded chunks"),
+            Text.literal("Scanning loaded chunks"),
             width / 2, top + 88, 0xFFB8C6C8);
         super.render(context, mouseX, mouseY, delta);
     }

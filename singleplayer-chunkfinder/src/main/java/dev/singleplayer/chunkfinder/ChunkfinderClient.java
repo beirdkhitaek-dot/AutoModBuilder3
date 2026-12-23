@@ -16,10 +16,10 @@ public final class ChunkfinderClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         openSettingsKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-            "key.singleplayer-chunkfinder.open_settings",
+            "key.multiplayer-chunkfinder.open_settings",
             InputUtil.Type.KEYSYM,
             GLFW.GLFW_KEY_RIGHT_SHIFT,
-            KeyBinding.Category.create(Identifier.of("singleplayer-chunkfinder", "main"))
+            KeyBinding.Category.create(Identifier.of("multiplayer-chunkfinder", "main"))
         ));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
