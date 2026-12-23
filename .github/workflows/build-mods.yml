@@ -47,8 +47,8 @@ jobs:
           name: minecraft-1.21.11-mods
           if-no-files-found: error
           path: |
-            claude-debug-standalone/build/libs/claude-debug-standalone-1.0.0.jar
-            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.0.0.jar
+            claude-debug-standalone/build/libs/claude-debug-standalone-1.0.1.jar
+            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.0.1.jar
 
       - name: Attach jars to GitHub release
         if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
@@ -56,6 +56,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "${{ github.event.release.tag_name || inputs.release_tag }}" \
-            claude-debug-standalone/build/libs/claude-debug-standalone-1.0.0.jar \
-            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.0.0.jar \
+            claude-debug-standalone/build/libs/claude-debug-standalone-1.0.1.jar \
+            claude-debug-addon/build/libs/claude-debug-meteor-addon-1.0.1.jar \
             --clobber

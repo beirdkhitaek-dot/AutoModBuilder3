@@ -25,12 +25,12 @@ import java.util.concurrent.*;
 public class DetectionModule {
 
     // Settings (toggled from GUI)
-    public boolean detectGlass = true;
-    public boolean detectPlayers = true;
-    public boolean detectActivity = true;
-    public boolean detectAmethyst = true;
-    public boolean detectGrass = true;
-    public boolean singleLayer = true;
+    public volatile boolean detectGlass = true;
+    public volatile boolean detectPlayers = true;
+    public volatile boolean detectActivity = true;
+    public volatile boolean detectAmethyst = true;
+    public volatile boolean detectGrass = true;
+    public volatile boolean singleLayer = true;
 
     public int renderY = -20;
     public int scanRadius = 4;

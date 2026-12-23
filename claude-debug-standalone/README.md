@@ -4,6 +4,7 @@ Independent of Meteor Client.
 
 ## Features
 - Own ClickGUI (open with keybind)
+- Responsive liquid-glass ClickGUI with readable live settings
 - Keybind appears in **Minecraft Controls menu** (default: Right Shift) – fully rebindable
 - Hidden glass below Y=0
 - Underground players
@@ -32,7 +33,7 @@ Independent of Meteor Client.
 # On PC / Linux / WSL (recommended)
 gradle build
 ```
-The jar is `build/libs/claude-debug-standalone-1.0.0.jar`.
+The jar is `build/libs/claude-debug-standalone-1.0.1.jar`.
 
 ### Termux (experimental)
 ```bash

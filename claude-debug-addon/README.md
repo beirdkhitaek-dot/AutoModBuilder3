@@ -28,7 +28,7 @@ chmod +x gradlew          # if you have the wrapper
 gradle build
 ```
 
-The jar is `build/libs/claude-debug-meteor-addon-1.0.0.jar`.
+The jar is `build/libs/claude-debug-meteor-addon-1.0.1.jar`.
 
 Put the jar in your `.minecraft/mods` folder together with Meteor Client.
 
