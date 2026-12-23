@@ -18,6 +18,7 @@ public class ClaudeDebugClient implements ClientModInitializer {
     public static final Logger LOGGER = LoggerFactory.getLogger("ClaudeDebug");
     public static KeyBinding openGuiKey;
     public static DetectionModule detection = new DetectionModule();
+    private static boolean renderFailureLogged;
 
     @Override
     public void onInitializeClient() {
@@ -48,7 +49,15 @@ public class ClaudeDebugClient implements ClientModInitializer {
 
         // World render for ESP / boxes
         WorldRenderEvents.END_MAIN.register(context -> {
-            detection.onRender(context);
+            try {
+                detection.onRender(context);
+            } catch (IllegalStateException exception) {
+                if (!renderFailureLogged) {
+                    renderFailureLogged = true;
+                    LOGGER.error("Claude Debug rendering was disabled after a renderer compatibility error", exception);
+                }
+                detection.disableRendering();
+            }
         });
 
         LOGGER.info("Claude Debug ready. Press Right Shift (or your bound key) to open GUI.");

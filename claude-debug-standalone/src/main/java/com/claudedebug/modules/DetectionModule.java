@@ -49,6 +49,7 @@ public class DetectionModule {
     });
     private int tickCounter = 0;
     private volatile boolean scanning = false;
+    private volatile boolean renderingDisabled = false;
 
     public void onTick(MinecraftClient client) {
         tickCounter++;
@@ -144,7 +145,7 @@ public class DetectionModule {
     }
 
     public void onRender(WorldRenderContext context) {
-        if (regions.isEmpty()) return;
+        if (renderingDisabled || regions.isEmpty()) return;
 
         MatrixStack matrices = context.matrices();
         Vec3d cam = context.worldState().cameraRenderState.pos;
@@ -188,6 +189,10 @@ public class DetectionModule {
         matrices.pop();
     }
 
+    public void disableRendering() {
+        renderingDisabled = true;
+    }
+
     private void drawBox(VertexConsumer consumer, Matrix4f matrix,
                          double x1, double y1, double z1,
                          double x2, double y2, double z2,
@@ -213,8 +218,14 @@ public class DetectionModule {
                       double x1, double y1, double z1,
                       double x2, double y2, double z2,
                       float r, float g, float b, float a) {
-        c.vertex(m, (float) x1, (float) y1, (float) z1).color(r, g, b, a).normal(0, 1, 0);
-        c.vertex(m, (float) x2, (float) y2, (float) z2).color(r, g, b, a).normal(0, 1, 0);
+        c.vertex(m, (float) x1, (float) y1, (float) z1)
+            .color(r, g, b, a)
+            .normal(0, 1, 0)
+            .lineWidth(1.0f);
+        c.vertex(m, (float) x2, (float) y2, (float) z2)
+            .color(r, g, b, a)
+            .normal(0, 1, 0)
+            .lineWidth(1.0f);
     }
 
     // Block helpers
